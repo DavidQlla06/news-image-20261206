@@ -1,322 +1,220 @@
 #!/usr/bin/env python3
-"""Draw the 6 December 2026 world-news front page (make.fun news-image-20261206).
+"""Generate entry.png for news-image-20261206.
 
-Built fresh in this session: reads only the story copy below, draws one
-1024x1024 PNG with Pillow, writes entry.png next to this file. The entry
-program (main.py) only copies that PNG, so grading needs no fonts.
+Fresh code written in-session. Draws a newspaper front page summarising
+Sunday 6 December 2026 world news with Pillow. No network, deterministic.
 """
-import os
 from PIL import Image, ImageDraw, ImageFont
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "entry.png")
+W, H = 1024, 1024
+OUT = "/home/hatch/workspace/makefun/news-image/20261206/entry.png"
 
-W = H = 1024
-PAPER = (247, 243, 234)
-INK = (24, 24, 24)
-GREY = (101, 96, 84)
-NAVY = (18, 36, 72)
-NAVY_LT = (38, 64, 110)
-GOLD = (176, 138, 44)
-RED = (172, 32, 32)
-WHITE = (255, 255, 255)
-CREAM = (233, 224, 203)
-SKY = (188, 210, 226)
-DUSK = (226, 178, 120)
-SAND = (214, 182, 128)
-DARK = (32, 32, 36)
+PAPER = (246, 241, 231)
+INK = (17, 17, 17)
+RED = (178, 34, 34)
+NAVY = (23, 42, 74)
+GREY = (90, 86, 78)
+PANEL = (255, 253, 247)
+RULE = (17, 17, 17)
+STRIP = (232, 222, 205)
 
-SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SERIF_R = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
-SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
 
 def font(path, size):
     return ImageFont.truetype(path, size)
 
 
-def wrap(d, text, fnt, max_w):
-    lines, cur = [], ""
-    for word in text.split():
-        trial = (cur + " " + word).strip()
-        if d.textlength(trial, font=fnt) <= max_w:
-            cur = trial
-        else:
-            if cur:
-                lines.append(cur)
-            cur = word
-    if cur:
-        lines.append(cur)
+def wrap(draw, text, fnt, max_w):
+    """Greedy word wrap returning list of lines that fit max_w."""
+    lines = []
+    for para in text.split("\n"):
+        words = para.split()
+        cur = ""
+        for w in words:
+            trial = (cur + " " + w).strip()
+            if draw.textlength(trial, font=fnt) <= max_w:
+                cur = trial
+            else:
+                if cur:
+                    lines.append(cur)
+                cur = w
+        if cur:
+            lines.append(cur)
     return lines
 
 
-def para(d, text, x, y, max_w, size, fnt_path=SANS, fill=INK, lead=None):
-    fnt = font(fnt_path, size)
-    lead = lead or size + 6
-    for ln in wrap(d, text, fnt, max_w):
-        d.text((x, y), ln, font=fnt, fill=fill)
-        y += lead
+def draw_wrapped(draw, x, y, text, fnt, max_w, fill=INK, leading=None):
+    lines = wrap(draw, text, fnt, max_w)
+    lh = leading or int(fnt.size * 1.32)
+    for ln in lines:
+        draw.text((x, y), ln, font=fnt, fill=fill)
+        y += lh
     return y
 
 
-def head(d, text, x, y, max_w, size, fnt_path=SERIF):
-    fnt = font(fnt_path, size)
-    y2 = y
-    for ln in wrap(d, text, fnt, max_w):
-        d.text((x, y2), ln, font=fnt, fill=INK)
-        y2 += size + 4
-    return y2
+def kicker(draw, x, y, text):
+    f = font(SANS_B, 18)
+    draw.text((x, y), text, font=f, fill=RED)
+    return y + 26
 
 
-def tag(d, x, y, text, color):
-    fnt = font(SANS_B, 15)
-    tw = d.textlength(text, font=fnt)
-    d.rounded_rectangle([x, y, x + tw + 16, y + 24], radius=3, fill=color)
-    d.text((x + 8, y + 4), text, font=fnt, fill=WHITE)
-    return y + 24
+def headline(draw, x, y, text, size, max_w, fill=INK):
+    f = font(SERIF_B, size)
+    return draw_wrapped(draw, x, y, text, f, max_w, fill=fill,
+                        leading=int(size * 1.08))
 
 
-def rule(d, x, y, w, color=INK, width=2):
-    d.line([(x, y), (x + w, y)], fill=color, width=width)
+def body(draw, x, y, text, max_w, size=18):
+    f = font(SANS, size)
+    return draw_wrapped(draw, x, y, text, f, max_w, fill=INK,
+                        leading=int(size * 1.38))
 
 
-# ------------------------------------------------------------------ art
-def art_forthood(d, x, y, w, h):
-    """Dusk sky over Fort Hood: flag at half-staff, firing squad in line."""
-    d.rectangle([x, y, x + w, y + h], fill=(233, 196, 138))
-    d.rectangle([x, y + int(h * 0.55), x + w, y + h], fill=(122, 96, 66))
-    d.ellipse([x + w - 110, y + 26, x + w - 34, y + 102], fill=(240, 214, 140))
-    # base buildings, dark silhouette
-    d.rectangle([x + 18, y + h - 118, x + 190, y + h - 40], fill=(58, 48, 40))
-    d.rectangle([x + 210, y + h - 96, x + 330, y + h - 40], fill=(70, 58, 46))
-    for i in range(5):
-        d.rectangle([x + 34 + i * 30, y + h - 104, x + 48 + i * 30, y + h - 82],
-                    fill=(240, 214, 140))
-    # flagpole + US flag at half-staff
-    px = x + w - 150
-    d.rectangle([px, y + 30, px + 5, y + h - 40], fill=(40, 40, 40))
-    d.rectangle([px + 5, y + 78, px + 105, y + 118], fill=(178, 52, 52))
-    for i in range(3):
-        d.rectangle([px + 5, y + 86 + i * 13, px + 105, y + 92 + i * 13],
-                    fill=WHITE)
-    d.rectangle([px + 5, y + 78, px + 45, y + 100], fill=NAVY)
-    # firing squad: seven figures in a line, rifles shouldered
-    base = y + h - 40
-    for i in range(7):
-        sx = x + 380 + i * 30
-        d.ellipse([sx, base - 58, sx + 14, base - 44], fill=(30, 30, 34))
-        d.rectangle([sx + 1, base - 44, sx + 13, base], fill=(30, 30, 34))
-        d.line([(sx + 12, base - 40), (sx + 26, base - 52)],
-               fill=(30, 30, 34), width=3)
-    d.rectangle([x, y + h - 40, x + w, y + h - 36], fill=(58, 48, 40))
+def panel(draw, x0, y0, x1, y1):
+    draw.rectangle([x0, y0, x1, y1], fill=PANEL, outline=RULE, width=2)
 
 
-def art_mine(d, x, y, w, h):
-    """Desert copper mine at dusk: headframe, trucks, rescue helicopter."""
-    d.rectangle([x, y, x + w, y + h], fill=(226, 196, 148))
-    d.rectangle([x, y + int(h * 0.62), x + w, y + h], fill=(178, 138, 84))
-    d.ellipse([x + w - 92, y + 20, x + w - 28, y + 84], fill=(244, 226, 180))
-    # headframe tower
-    hx = x + 40
-    d.polygon([(hx, y + h - 30), (hx + 26, y + 30), (hx + 66, y + 30),
-               (hx + 92, y + h - 30)], fill=(96, 74, 48))
-    d.rectangle([hx + 34, y + 22, hx + 58, y + 52], fill=(96, 74, 48))
-    d.line([(hx + 8, y + h - 30), (hx + 84, y + 30)], fill=(70, 52, 32),
-           width=3)
-    d.line([(hx + 84, y + h - 30), (hx + 8, y + 30)], fill=(70, 52, 32),
-           width=3)
-    # distant hills
-    d.polygon([(x + 180, y + h), (x + 300, y + h - 70), (x + 430, y + h)],
-              fill=(160, 122, 72))
-    # trucks
-    for tx in (x + 250, x + 330):
-        d.rectangle([tx, y + h - 52, tx + 56, y + h - 30], fill=(60, 52, 40))
-        d.rectangle([tx + 40, y + h - 66, tx + 56, y + h - 52],
-                    fill=(60, 52, 40))
-        d.ellipse([tx + 8, y + h - 32, tx + 22, y + h - 18], fill=(30, 30, 30))
-        d.ellipse([tx + 36, y + h - 32, tx + 50, y + h - 18], fill=(30, 30, 30))
-    # helicopter
-    cx, cy = x + w - 150, y + 60
-    d.ellipse([cx, cy, cx + 66, cy + 20], fill=(52, 52, 56))
-    d.rectangle([cx + 56, cy + 8, cx + 96, cy + 13], fill=(52, 52, 56))
-    d.line([(cx + 10, cy - 8), (cx + 56, cy - 8)], fill=(52, 52, 56), width=3)
-    d.line([(cx + 33, cy - 18), (cx + 33, cy + 2)], fill=(52, 52, 56), width=3)
-
-
-def art_bitcoin(d, x, y, w, h):
-    """Dark chart panel: bitcoin's plunge to its lowest since Jan 2024."""
-    d.rectangle([x, y, x + w, y + h], fill=(16, 22, 34))
-    for i in range(1, 3):
-        gy = y + i * h // 3
-        d.line([(x + 14, gy), (x + w - 14, gy)], fill=(44, 54, 72), width=1)
-    pts = [(x + 18, y + 14), (x + 84, y + 24), (x + 150, y + 20),
-           (x + 216, y + 38), (x + 282, y + 48), (x + 348, y + 60),
-           (x + 414, y + 70), (x + w - 18, y + 76)]
-    d.line(pts, fill=(226, 62, 62), width=4, joint="curve")
-    for px, py in pts:
-        d.ellipse([px - 3, py - 3, px + 3, py + 3], fill=(240, 120, 120))
-    d.text((x + 16, y + h - 44), "$40,833", font=font(SANS_B, 30),
-           fill=WHITE)
-    d.text((x + 16, y + h - 14), "LOWEST SINCE JAN 2024",
-           font=font(SANS_B, 11), fill=(226, 120, 120))
-    d.text((x + w - 96, y + 10), "-13.8%", font=font(SANS_B, 22),
-           fill=(226, 62, 62))
-
-
-def art_beirut(d, x, y, w, h):
-    """Beirut street: blocked road, burning tyres, smoke over rooftops."""
-    ground = y + h - 22
-    d.rectangle([x, y, x + w, y + h], fill=(196, 202, 210))
-    d.rectangle([x, ground, x + w, y + h], fill=(96, 90, 84))
-    # rooftops (tops stay inside the panel)
-    for bx, bw, bh in [(0, 130, 44), (140, 110, 56), (260, 140, 38),
-                       (410, 120, 50)]:
-        d.rectangle([x + bx, ground - bh, x + bx + bw, ground],
-                    fill=(74, 70, 66))
-        for wy in range(3):
-            d.rectangle([x + bx + 16 + wy * 36, ground - bh + 12,
-                         x + bx + 30 + wy * 36, ground - bh + 26],
-                        fill=(240, 214, 140))
-    # smoke plume
-    for sx, sy, sr in [(150, 22, 12), (172, 12, 15), (196, 22, 12),
-                       (216, 12, 13)]:
-        d.ellipse([x + sx - sr, y + sy - sr, x + sx + sr, y + sy + sr],
-                  fill=(120, 118, 114))
-    # tyre fire
-    fx = x + 120
-    d.ellipse([fx, ground - 16, fx + 56, ground + 2], fill=(30, 28, 26))
-    d.polygon([(fx + 10, ground - 12), (fx + 22, ground - 38),
-               (fx + 34, ground - 12)], fill=(224, 120, 40))
-    d.polygon([(fx + 30, ground - 12), (fx + 42, ground - 32),
-               (fx + 52, ground - 12)], fill=(240, 180, 60))
-    # crowd silhouettes
-    for i in range(6):
-        sx = x + 260 + i * 44
-        d.ellipse([sx, ground - 34, sx + 14, ground - 20], fill=(40, 38, 36))
-        d.rectangle([sx + 1, ground - 20, sx + 13, ground],
-                    fill=(40, 38, 36))
-    # roadblock barrier
-    d.rectangle([x + w - 120, ground - 26, x + w - 30, ground - 8],
-                fill=(200, 90, 40))
-    d.rectangle([x + w - 120, ground - 26, x + w - 30, ground - 17],
-                fill=WHITE)
-
-
-def art_chess(d, x, y, w, h):
-    """Small board: white to move, Gukesh must win Game 10 today."""
-    sq = w // 4
-    for r in range(4):
-        for c in range(4):
-            fill = CREAM if (r + c) % 2 == 0 else NAVY
-            d.rectangle([x + c * sq, y + r * sq, x + (c + 1) * sq,
-                         y + (r + 1) * sq], fill=fill)
-    # a few pieces as circles with letters
-    pieces = [(0, 0, "K", WHITE), (3, 0, "k", INK), (1, 1, "Q", WHITE),
-              (2, 2, "N", INK), (1, 3, "P", WHITE)]
-    for c, r, letter, col in pieces:
-        cx, cy = x + c * sq + sq // 2, y + r * sq + sq // 2
-        d.ellipse([cx - 15, cy - 15, cx + 15, cy + 15], fill=col,
-                  outline=GOLD, width=2)
-        fnt = font(SANS_B, 18)
-        tw = d.textlength(letter, font=fnt)
-        d.text((cx - tw / 2, cy - 11), letter, font=fnt,
-               fill=INK if col == WHITE else WHITE)
-
-
-# ------------------------------------------------------------------ page
 def main():
     img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
-    M = 28  # margin
 
-    # masthead
-    d.rectangle([0, 0, W, 118], fill=NAVY)
-    d.rectangle([0, 118, W, 122], fill=GOLD)
-    title = "THE DAILY WORLD"
-    fnt = font(SERIF, 62)
-    tw = d.textlength(title, font=fnt)
-    d.text(((W - tw) / 2, 16), title, font=fnt, fill=WHITE)
-    sub = "SUNDAY, 6 DECEMBER 2026  ·  THE WORLD'S NEWS IN ONE IMAGE"
-    fnt2 = font(SANS_B, 17)
-    tw2 = d.textlength(sub, font=fnt2)
-    d.text(((W - tw2) / 2, 86), sub, font=fnt2, fill=(214, 190, 120))
+    # ---------- Masthead ----------
+    d.rectangle([28, 18, 996, 20], fill=RULE)
+    d.text((512, 28), "THE WORLD TODAY", font=font(SERIF_B, 62),
+           fill=INK, anchor="mt")
+    d.text((512, 100), "SUNDAY  6  DECEMBER  2026",
+           font=font(SANS_B, 24), fill=RED, anchor="mt")
+    d.rectangle([28, 132, 996, 135], fill=RULE)
 
-    # ---- lead: Fort Hood (art left, text right)
-    ly = 136
-    art_w, art_h = 590, 260
-    art_forthood(d, M, ly, art_w, art_h)
-    tx = M + art_w + 20
-    tw_ = W - M - tx
-    y = tag(d, tx, ly + 2, "UNITED STATES — LEAD", RED)
-    y = head(d, "FIRING SQUAD AT FORT HOOD", tx, y + 10, tw_, 34)
-    y = para(d, "Nidal Hasan, the former Army major who killed 13 people "
-                "in the 2009 Fort Hood shooting, was executed by a "
-                "14-soldier firing squad on Saturday afternoon.",
-             tx, y + 8, tw_, 16)
-    y = para(d, "Pronounced dead at 1:17 p.m. — the US military's first "
-                "execution since 1961. President Trump called it "
-                "\"an act of justice\".",
-             tx, y + 6, tw_, 16)
-    rule(d, M, 472, W - 2 * M, color=GREY, width=1)
+    # ---------- Lead: Fort Hood (panel 146-396) ----------
+    panel(d, 28, 146, 996, 396)
+    y = kicker(d, 48, 160, "LEAD  \u00b7  UNITED STATES")
+    y = headline(d, 48, y, "FORT HOOD GUNMAN EXECUTED", 44, 940)
+    y = headline(d, 48, y, "BY FIRING SQUAD", 44, 940)
+    body(d, 48, y + 6,
+         "Nidal Hasan, the 2009 Fort Hood shooter, was executed by a "
+         "14-troop firing squad Saturday and declared dead at 13:17 CT "
+         "\u2014 the first U.S. military execution since 1961. Trump "
+         "called it \u201can act of justice.\u201d",
+         600, size=19)
+    # Right stat box
+    d.rectangle([676, 250, 976, 380], fill=NAVY)
+    d.text((826, 262), "FIRST SINCE 1961", font=font(SANS_B, 22),
+           fill=(255, 255, 255), anchor="mt")
+    d.text((826, 292), "65 YEARS", font=font(SERIF_B, 40),
+           fill=(255, 214, 90), anchor="mt")
+    d.text((826, 344), "13 killed in the 2009 attack",
+           font=font(SANS, 16), fill=(220, 220, 220), anchor="mt")
 
-    # ---- middle row: Pakistan (left) + Bitcoin (right)
-    my = 488
-    col_w = (W - 2 * M - 20) // 2
-    # Pakistan
-    py = my
-    py = tag(d, M, py, "PAKISTAN", NAVY_LT)
-    py = head(d, "SIEGE ENDS AT REKO DIQ", M, py + 8, col_w, 26)
-    art_mine(d, M, py + 6, col_w, 100)
-    py = para(d, "Gunmen stormed Barrick's copper-gold mine, taking about "
-                 "30 workers hostage. The siege ended Saturday night: "
-                 "eight hostages executed — one Australian, two South "
-                 "Africans, five Pakistanis — and all seven gunmen killed.",
-            M, py + 112, col_w, 15)
-    # Bitcoin
-    bx = M + col_w + 20
-    by = my
-    by = tag(d, bx, by, "MARKETS", RED)
-    by = head(d, "BITCOIN'S QUANTUM PLUNGE", bx, by + 8, col_w, 26)
-    art_bitcoin(d, bx, by + 6, col_w, 100)
-    by = para(d, "Bitcoin crashed below $41,000 on Saturday — its lowest "
-                 "since January 2024 — as fears that AI and quantum "
-                 "computing could one day break its encryption sparked "
-                 "panic selling. Over 530,000 traders were liquidated.",
-            bx, by + 112, col_w, 15)
-    rule(d, M, 758, W - 2 * M, color=GREY, width=1)
+    # ---------- Row 1 (panels 410-668) ----------
+    # Bitcoin (left)
+    panel(d, 28, 410, 498, 668)
+    y = kicker(d, 46, 424, "MARKETS")
+    y = headline(d, 46, y, "BITCOIN SINKS BELOW $41,000", 30, 434)
+    body(d, 46, y + 6,
+         "Lowest since January 2024 as AI and quantum fears hit "
+         "encryption. 530,000+ traders liquidated in one day.",
+         434, size=18)
+    # Mini price chart: drop to $40,833, recovery to ~$43,300
+    cx0, cy0, cx1, cy1 = 46, 600, 480, 656
+    d.rectangle([cx0, cy0, cx1, cy1], outline=GREY, width=1)
+    pts = [(0.00, 53000), (0.14, 51200), (0.28, 49000), (0.42, 46000),
+           (0.55, 43200), (0.68, 41200), (0.80, 40833), (0.90, 42000),
+           (1.00, 43300)]
+    lo, hi = 40000, 54000
 
-    # ---- bottom row: Beirut (left) + Chess (right)
-    byy = 774
-    bw_ = 600
-    y = tag(d, M, byy, "LEBANON", NAVY_LT)
-    y = head(d, "BEIRUT: PROTESTS WITHOUT END", M, y + 8, bw_, 24)
-    art_beirut(d, M, y + 6, bw_, 80)
-    y = para(d, "Hezbollah chief Naim Qassem vowed open-ended protests as "
-                "supporters blocked Beirut's roads for a fifth day over a "
-                "court case on the group's explosives. Riot police were "
-                "wounded by a grenade.",
-            M, y + 92, bw_, 15)
-    # chess column
-    cx = M + bw_ + 20
-    cw_ = W - M - cx
-    y2 = tag(d, cx, byy, "CHESS — TODAY", GOLD)
-    y2 = head(d, "GAME 10: GUKESH MUST WIN", cx, y2 + 8, cw_, 22)
-    art_chess(d, cx, y2 + 6, 110, 110)
-    tx2 = cx + 124
-    y2 = para(d, "Gukesh trails Sindarov 3.5–5.5 with five games left. "
-                 "With White in Geneva at 3 p.m. today, the champion "
-                 "must win — he has yet to win a game.",
-            tx2, y2 + 10, cw_ - 124, 14)
+    def px(t, v):
+        return (cx0 + t * (cx1 - cx0),
+                cy1 - (v - lo) / (hi - lo) * (cy1 - cy0))
 
-    # footer
-    rule(d, M, 1004, W - 2 * M, color=GREY, width=1)
-    d.text((M, 1010), "Sources: USA Today · CNN · Reuters · AP · Cryptonews — "
-                      "all stories verified 6 Dec 2026",
-           font=font(SANS, 10), fill=GREY)
+    for i in range(len(pts) - 1):
+        d.line([px(*pts[i]), px(*pts[i + 1])], fill=RED, width=3)
+    dot = px(0.80, 40833)
+    d.ellipse([dot[0] - 4, dot[1] - 4, dot[0] + 4, dot[1] + 4], fill=RED)
+    d.text((dot[0] - 10, dot[1] - 10), "LOW $40,833", font=font(SANS_B, 14),
+           fill=RED, anchor="rb")
+    end = px(1.00, 43300)
+    d.text((end[0] - 4, end[1] - 6), "~$43,300", font=font(SANS_B, 14),
+           fill=INK, anchor="rb")
+
+    # Reko Diq (right)
+    panel(d, 526, 410, 996, 668)
+    y = kicker(d, 544, 424, "PAKISTAN")
+    y = headline(d, 544, y, "MINE SIEGE ENDS IN BLOODSHED", 30, 434)
+    body(d, 544, y + 6,
+         "The siege at Barrick\u2019s Reko Diq mine ended Saturday night: "
+         "8 hostages executed \u2014 1 Australian, 2 South Africans, "
+         "5 Pakistanis. All 7 attackers killed; 1,000+ staff evacuated.",
+         434, size=18)
+    d.rectangle([544, 624, 978, 654], fill=STRIP)
+    d.text((761, 632), "8 HOSTAGES EXECUTED  \u00b7  7 ATTACKERS KILLED",
+           font=font(SANS_B, 17), fill=INK, anchor="mt")
+
+    # ---------- Row 2 (panels 682-940) ----------
+    # Beirut (left)
+    panel(d, 28, 682, 498, 940)
+    y = kicker(d, 46, 696, "LEBANON")
+    y = headline(d, 46, y, "HEZBOLLAH VOWS ENDLESS PROTEST", 30, 434)
+    body(d, 46, y + 6,
+         "Hezbollah leader Naim Qassem vowed open-ended protests as "
+         "supporters blocked Beirut roads for a fifth day over an "
+         "explosives case. A riot officer was hurt by a grenade.",
+         434, size=18)
+    d.rectangle([46, 900, 480, 928], fill=STRIP)
+    d.text((263, 907), "BEIRUT ROADS BLOCKED \u2014 DAY 5",
+           font=font(SANS_B, 17), fill=INK, anchor="mt")
+
+    # Chess (right): headline + board left + score text right
+    panel(d, 526, 682, 996, 940)
+    y = kicker(d, 544, 696, "TODAY  \u00b7  GENEVA 15:00 CET")
+    y = headline(d, 544, y, "GUKESH MUST WIN TODAY", 30, 434)
+    bx0, by0, sq = 544, 800, 17
+    for r in range(8):
+        for c in range(8):
+            col = (240, 235, 220) if (r + c) % 2 == 0 else (60, 60, 60)
+            d.rectangle([bx0 + c * sq, by0 + r * sq,
+                         bx0 + (c + 1) * sq, by0 + (r + 1) * sq], fill=col)
+    # White pieces: white disc + ink letter; black pieces: dark disc + gold letter
+    pieces = {(7, 4): ("K", True), (7, 3): ("Q", True),
+              (0, 4): ("K", False), (0, 3): ("Q", False),
+              (6, 4): ("P", True), (1, 4): ("P", False)}
+    pf = font(SANS_B, 11)
+    for (r, c), (ch, white) in pieces.items():
+        cx, cy = bx0 + c * sq + sq / 2, by0 + r * sq + sq / 2
+        if white:
+            d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6],
+                      fill=(255, 255, 255), outline=INK, width=1)
+            d.text((cx, cy - 1), ch, font=pf, fill=INK, anchor="mm")
+        else:
+            d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6],
+                      fill=(40, 40, 40), outline=(255, 214, 90), width=1)
+            d.text((cx, cy - 1), ch, font=pf, fill=(255, 214, 90),
+                   anchor="mm")
+    d.text((700, 800), "World Championship", font=font(SANS_B, 18),
+           fill=INK)
+    d.text((700, 826), "Game 10 \u00b7 today 15:00 CET",
+           font=font(SANS, 16), fill=INK)
+    d.text((700, 852), "GUKESH (White) trails", font=font(SANS_B, 17),
+           fill=INK)
+    d.text((700, 878), "SINDAROV  5.5 \u2013 3.5", font=font(SERIF_B, 25),
+           fill=RED)
+    d.text((700, 912), "5 games left \u00b7 yet to win a game",
+           font=font(SANS, 15), fill=GREY)
+
+    # ---------- Footer ----------
+    d.rectangle([28, 956, 996, 958], fill=RULE)
+    d.text((512, 966),
+           "Sources: USA Today \u00b7 CNN \u00b7 AP \u00b7 Reuters \u00b7 "
+           "Cryptonews \u00b7 TradingView \u00b7 Chess.com / FIDE",
+           font=font(SANS, 15), fill=GREY, anchor="mt")
+    d.text((512, 988), "SUNDAY 6 DECEMBER 2026",
+           font=font(SANS_B, 15), fill=INK, anchor="mt")
 
     img.save(OUT, "PNG", optimize=True)
-    print(f"wrote {OUT} ({os.path.getsize(OUT)} bytes)")
+    print("saved", OUT)
 
 
 if __name__ == "__main__":
