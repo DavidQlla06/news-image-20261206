@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""news-image-20261206 entry program (Python 3.13, standard library only).
+"""Copy-only entry program for news-image-20261206.
 
-Copy-only: copies the finished entry.png beside this file to
-/output/entry.png (or $MAKEFUN_OUTPUT_DIR/entry.png outside the grader).
-No network, no regeneration, no randomness: two runs write identical bytes.
+Copies the pre-rendered entry.png into /output/entry.png.
+No regeneration, no network, deterministic: two runs write identical bytes.
 """
 import os
 import shutil
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-SRC = HERE / "entry.png"
-DEST = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")) / "entry.png"
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, "entry.png")
+DST = "/output/entry.png"
 
-DEST.parent.mkdir(parents=True, exist_ok=True)
-shutil.copyfile(SRC, DEST)
-print(f"copied {SRC.name} ({SRC.stat().st_size} bytes) -> {DEST}")
+
+def main():
+    os.makedirs(os.path.dirname(DST), exist_ok=True)
+    shutil.copyfile(SRC, DST)
+
+
+if __name__ == "__main__":
+    main()
